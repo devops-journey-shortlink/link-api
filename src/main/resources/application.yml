@@ -1,0 +1,68 @@
+# link-api configuration.
+#
+# IRD-001 section 2 / IRD-003 section 7: every value arrives from the environment.
+# No default below points at a real host and none carries a credential. Where a
+# default exists it is a safe constant (a port, a retry budget), never a location.
+#
+# Variables with no default are REQUIRED: the service fails fast at startup if they
+# are missing, which is the intended behaviour. A service that silently starts with
+# the wrong database is worse than one that refuses to start.
+
+spring:
+  application:
+    name: link-api          # becomes the "service" field of every log line
+
+  datasource:
+    url: ${SPRING_DATASOURCE_URL}
+    username: ${SPRING_DATASOURCE_USERNAME}
+    password: ${SPRING_DATASOURCE_PASSWORD}
+    hikari:
+      # Measured 2026-09-15: with the default 30 s timeout, stopping PostgreSQL made
+      # /actuator/health/readiness HANG rather than report DOWN. A probe that hangs is
+      # worse than one that fails — it holds a thread and turns a short database blip
+      # into an unresponsive service. Bounded so readiness answers DOWN in seconds.
+      # NOTE: these two keys are not yet in IRD-001 section 2 and must be added there.
+      connection-timeout: ${DB_CONNECTION_TIMEOUT_MS:3000}
+      validation-timeout: ${DB_VALIDATION_TIMEOUT_MS:2000}
+
+  jpa:
+    hibernate:
+      ddl-auto: none        # IRD-001 section 10: the schema is owned by Flyway, never by Hibernate
+    properties:
+      hibernate:
+        default_schema: shortlink
+    open-in-view: false
+
+  flyway:
+    enabled: true
+    schemas: shortlink      # IRD-001 section 1
+    default-schema: shortlink
+    create-schemas: true
+
+server:
+  port: ${SERVER_PORT:8080}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: ${MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE:health}
+  endpoint:
+    health:
+      probes:
+        enabled: true       # exposes /actuator/health/liveness and /readiness
+      group:
+        # IRD-003 section 3: readiness means "the database is reachable", so a service
+        # that cannot reach PostgreSQL is removed from rotation rather than restarted.
+        readiness:
+          include: readinessState,db
+        # Liveness deliberately excludes db: a database outage must not make Kubernetes
+        # kill an otherwise healthy process. Restarting it would not bring the database back.
+        liveness:
+          include: livenessState
+
+# IRD-003 section 8: one JSON object per line, written to stdout, never to a file.
+logging:
+  structured:
+    format:
+      console: ecs

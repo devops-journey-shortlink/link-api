@@ -1,0 +1,18 @@
+# Build output
+target/
+
+# Secrets — never commit
+.env
+!.env.example
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+
+# OS
+.DS_Store
+Thumbs.db

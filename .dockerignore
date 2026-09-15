@@ -1,0 +1,9 @@
+# Keep the build context small and free of anything that must not enter a layer
+# (IRD-003 section 4). target/ is rebuilt inside the image; .git and .env must never ship.
+target/
+.git/
+.gitignore
+.env
+*.md
+.idea/
+.vscode/
