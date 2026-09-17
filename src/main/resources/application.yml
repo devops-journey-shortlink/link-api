@@ -39,8 +39,43 @@ spring:
     default-schema: shortlink
     create-schemas: true
 
+  lifecycle:
+    # IRD-001 section 7: the click executor is drained on shutdown, so the JVM must not
+    # exit before Spring has finished closing its beans.
+    timeout-per-shutdown-phase: ${SHUTDOWN_TIMEOUT:20s}
+
 server:
   port: ${SERVER_PORT:8080}
+  shutdown: graceful        # lets in-flight redirects finish before the executor is drained
+
+# ---------------------------------------------------------------------------
+# Application settings — IRD-001 section 2.
+#
+# Keys marked (GAP) are read by code this IRD requires but are NOT yet listed in
+# IRD-001 section 2. They follow the same rule as DB_CONNECTION_TIMEOUT_MS above:
+# recorded here, flagged, and to be added to the IRD before Sprint 2 closes.
+# ---------------------------------------------------------------------------
+app:
+  short-domain: ${APP_SHORT_DOMAIN}                       # required — no default may name a host
+  code-length: ${APP_CODE_LENGTH:7}
+  code-max-retries: ${APP_CODE_MAX_RETRIES:3}
+  ip-hash-salt: ${APP_IP_HASH_SALT}                       # required — a default salt is a published salt
+  cors-allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:}      # empty = no cross-origin caller allowed
+  report-timezone: ${APP_REPORT_TIMEZONE:Asia/Ho_Chi_Minh}
+  stats-max-range-days: ${APP_STATS_MAX_RANGE_DAYS:365}
+  click:
+    # (GAP) IRD-001 section 7 requires a *bounded* executor and a *bounded* grace period
+    # without naming the bounds. These are those bounds.
+    threads: ${APP_CLICK_THREADS:2}
+    queue-capacity: ${APP_CLICK_QUEUE_CAPACITY:1000}
+    shutdown-grace-seconds: ${APP_CLICK_SHUTDOWN_GRACE_SECONDS:10}
+  retention:
+    # IRD-003 section 9: once daily, off-peak, advisory-locked, batched.
+    enabled: ${APP_RETENTION_ENABLED:true}
+    days: ${APP_CLICK_RETENTION_DAYS:90}
+    cron: ${APP_RETENTION_CRON:0 30 3 * * *}              # (GAP) IRD-003 says "off-peak", not when
+    batch-size: ${APP_RETENTION_BATCH_SIZE:5000}          # (GAP) IRD-003 says "bounded batches", not how big
+    lock-key: ${APP_RETENTION_LOCK_KEY:770001}            # (GAP) advisory-lock key, stable across replicas
 
 management:
   endpoints:

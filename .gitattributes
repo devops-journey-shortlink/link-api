@@ -1,0 +1,19 @@
+# Line endings are part of the contract for anything a Linux container executes.
+#
+# This machine has core.autocrlf=true, so without these rules git rewrites text files to CRLF
+# on every checkout. A shell script with CRLF line endings fails inside a Linux container with
+# "exec format error" or "#!/bin/sh: not found" - errors that name the shebang and say nothing
+# about line endings, which is why this costs hours to diagnose rather than minutes.
+#
+# The files that matter here are mvnw, which the Maven build stage of the Dockerfile executes,
+# and any shell script added later. Everything else may follow the platform default: nothing
+# executes a .java, .yml or .sql file as a script.
+
+* text=auto
+
+*.sh  text eol=lf
+mvnw  text eol=lf
+
+# Windows batch files are the mirror image: they need CRLF.
+*.cmd text eol=crlf
+*.bat text eol=crlf

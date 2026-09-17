@@ -2,20 +2,33 @@ package com.shortlink.linkapi;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.context.properties.ConfigurationPropertiesScan;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
- * Short Link API.
+ * Short Link API - the service that owns every table and every business rule in the system
+ * (DOP-001, IRD-001).
  *
- * <p>Skeleton only. No endpoint from the IRD-001 section 4 contract is implemented yet —
- * {@code POST /links}, {@code GET /r/{code}} and the management endpoints arrive with
- * Sprint 1 tasks T-07, T-10 and Sprint 2 respectively.
+ * <p>It carries the entire hot path: every short link published to Facebook, Zalo, SMS or a
+ * printed QR code resolves here with no frontend hop and no authentication in between. Two
+ * constraints follow from that and shape the whole codebase:
  *
- * <p>What exists today: the service boots, reads every setting from the environment
- * (IRD-001 section 2), connects to PostgreSQL, and reports liveness and readiness on the
- * actuator paths IRD-003 section 3 requires. That is the minimum a container needs in
- * order to be built, health-gated by Compose, and deployed.
+ * <ul>
+ *   <li><b>The redirect must not depend on anything optional.</b> Analytics is optional. The
+ *       redirect is not - see {@code ClickRecorder}.</li>
+ *   <li><b>The service must remain stateless.</b> Nothing that matters lives in process memory,
+ *       because replicas are killed and rescheduled without warning once this runs on
+ *       Kubernetes. The one in-memory structure is the click buffer, and it is drained on
+ *       shutdown and replaced by a durable queue in Week 4.</li>
+ * </ul>
+ *
+ * <p>ConfigurationPropertiesScan binds {@code AppProperties} so that a missing or invalid
+ * setting fails the context at startup rather than on the first request that needs it.
+ * EnableScheduling is required by the retention job in IRD-003 section 9.
  */
 @SpringBootApplication
+@ConfigurationPropertiesScan
+@EnableScheduling
 public class LinkApiApplication {
 
     public static void main(String[] args) {

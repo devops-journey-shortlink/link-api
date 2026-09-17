@@ -19,6 +19,19 @@
 
   <properties>
     <java.version>21</java.version>
+    <!--
+      Docker Engine 29 removed support for the old Docker API versions that docker-java (bundled
+      with Testcontainers 1.20.4) negotiates by default. Left alone, every Testcontainers test
+      fails with "Could not find a valid Docker environment" while `docker ps` works perfectly -
+      a misleading message, because the daemon is reachable and simply answers 400 to a request
+      for an API version it no longer serves.
+
+      Pinning the version here is the smallest fix that keeps the failure from looking like a
+      Docker installation problem. 1.47 needs Docker 27 or newer; on an older daemon, override
+      it with -Ddocker.api.version=, or bump testcontainers.version once a release that
+      negotiates this itself is available.
+    -->
+    <docker.api.version>1.47</docker.api.version>
   </properties>
 
   <dependencies>
@@ -40,6 +53,17 @@
       <artifactId>spring-boot-starter-actuator</artifactId>
     </dependency>
 
+    <!--
+      IRD-001 section 2 documents MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE=health,prometheus.
+      Actuator alone has no /actuator/prometheus endpoint; this registry is what creates it.
+      Nothing reads it until Week 7 (IRD-005) — it is here so the documented value works.
+    -->
+    <dependency>
+      <groupId>io.micrometer</groupId>
+      <artifactId>micrometer-registry-prometheus</artifactId>
+      <scope>runtime</scope>
+    </dependency>
+
     <!-- IRD-001 section 1: Flyway migrations, PostgreSQL 15 -->
     <dependency>
       <groupId>org.flywaydb</groupId>
@@ -55,9 +79,31 @@
       <scope>runtime</scope>
     </dependency>
 
+    <!-- IRD-001 section 1 + section 9: JUnit 5 with Testcontainers against a real PostgreSQL 15 -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-test</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-testcontainers</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>postgresql</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <!-- Click recording is asynchronous (IRD-001 section 7), so its assertions must poll, not sleep. -->
+    <dependency>
+      <groupId>org.awaitility</groupId>
+      <artifactId>awaitility</artifactId>
       <scope>test</scope>
     </dependency>
   </dependencies>
@@ -67,6 +113,28 @@
       <plugin>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>
+      </plugin>
+      <!--
+        Integration tests are named *IT and run in the verify phase, so `mvn test` stays fast
+        and Docker-free while `mvn verify` is the gate the Sprint 1 Definition of Done names.
+      -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-failsafe-plugin</artifactId>
+        <configuration>
+          <systemPropertyVariables>
+            <!-- Read by docker-java inside the forked test JVM; see docker.api.version above. -->
+            <api.version>${docker.api.version}</api.version>
+          </systemPropertyVariables>
+        </configuration>
+        <executions>
+          <execution>
+            <goals>
+              <goal>integration-test</goal>
+              <goal>verify</goal>
+            </goals>
+          </execution>
+        </executions>
       </plugin>
     </plugins>
   </build>
