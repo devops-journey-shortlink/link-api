@@ -20,4 +20,15 @@ jobs:
           java-version: "21"
           cache: maven
       - run: java --version
-      - run: ./mvnw test
+      - run: ./mvnw verify
+  lint:
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - run: ./mvnw checkstyle:check
