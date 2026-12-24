@@ -20,5 +20,6 @@ jobs:
           java-version: "21"
           cache: maven
       - run: java --version
+      - run: chmod +x ./mvnw
       - run: ls -la ./mvnw
       - run: ./mvnw test
