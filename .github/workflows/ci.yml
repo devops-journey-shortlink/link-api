@@ -63,3 +63,5 @@ jobs:
           context: .
           push: true
           tags: ghcr.io/devops-journey-shortlink/link-api:${{ steps.tag.outputs.value }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
