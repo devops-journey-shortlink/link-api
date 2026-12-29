@@ -118,13 +118,3 @@ jobs:
           kubectl get pods -n shortlink
           kubectl describe pods -n shortlink
           kubectl logs -n shortlink -l app=link-api --tail=100 --prefix
-      - name: Verify rollout
-        run: |
-          kubectl rollout status deployment/link-api -n shortlink --timeout=360s
-          kubectl get pods -n shortlink -l app=link-api -o custom-columns='POD:.metadata.name,IMAGE:.spec.containers[*].image'
-      - name: Diagnostics
-        if: failure()
-        run: |
-          kubectl get pods -n shortlink
-          kubectl describe pods -n shortlink
-          kubectl logs -n shortlink -l app=link-api --tail=100 --prefix
