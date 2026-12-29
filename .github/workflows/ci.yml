@@ -38,7 +38,8 @@ jobs:
     permissions:
       packages: write
       contents: read
-
+    outputs:
+      image-tag: ${{steps.tag.outputs.value}}
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -65,3 +66,65 @@ jobs:
           tags: ghcr.io/devops-journey-shortlink/link-api:${{ steps.tag.outputs.value }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+  deploy:
+    runs-on: ubuntu-26.04
+    needs: build-image
+    steps:
+      - name: setup cluster
+        uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+        with:
+          node_image: kindest/node:v1.34.11@sha256:44e222ee2132dab25ff87301682f89eb82c7880ea3a1bf543bfe9708fd08d67d
+          kubectl_version: v1.34.13
+      - name: get nodes
+        run: kubectl get nodes
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          repository: devops-journey-shortlink/infra
+          path: infra
+      - name: Create namespace and configMap
+        run: |
+          cd infra/k8s
+          kubectl apply -f namespace.yaml
+          kubectl apply -f link-api-configmap.yaml -n shortlink
+      - name: Create secrets
+        run: |
+          DB_PASSWORD=$(openssl rand -hex 24)
+          IP_HASH_SALT=$(openssl rand -hex 32)
+          kubectl create secret generic postgres-secret -n shortlink --from-literal=password="$DB_PASSWORD"
+          kubectl create secret generic link-api-secret -n shortlink --from-literal=APP_IP_HASH_SALT="$IP_HASH_SALT"
+      - name: Install Postgresql using Helm
+        run: |
+          cd infra/helm/values
+          helm repo add bitnami https://charts.bitnami.com/bitnami
+          helm upgrade --install pg bitnami/postgresql --version 12.12.10 -n shortlink -f postgresql.yaml --wait
+      - name: Deploy link-api
+        env:
+          TAG: ${{needs.build-image.outputs.image-tag}}
+        run: |
+          cd infra/k8s
+          echo "Deploying tag $TAG"
+          sed -i "s|chauphuoctho/link-api:.*|ghcr.io/devops-journey-shortlink/link-api:$TAG|" link-api-deployment.yaml
+          grep "link-api:$TAG" link-api-deployment.yaml
+          kubectl apply -f link-api-service.yaml -n shortlink
+          kubectl apply -f link-api-deployment.yaml -n shortlink
+      - name: Verify rollout
+        run: |
+          kubectl rollout status deployment/link-api -n shortlink --timeout=360s
+          kubectl get pods -n shortlink -l app=link-api -o custom-columns='POD:.metadata.name,IMAGE:.spec.containers[*].image'
+      - name: Diagnostics
+        if: failure()
+        run: |
+          kubectl get pods -n shortlink
+          kubectl describe pods -n shortlink
+          kubectl logs -n shortlink -l app=link-api --tail=100 --prefix
+      - name: Verify rollout
+        run: |
+          kubectl rollout status deployment/link-api -n shortlink --timeout=360s
+          kubectl get pods -n shortlink -l app=link-api -o custom-columns='POD:.metadata.name,IMAGE:.spec.containers[*].image'
+      - name: Diagnostics
+        if: failure()
+        run: |
+          kubectl get pods -n shortlink
+          kubectl describe pods -n shortlink
+          kubectl logs -n shortlink -l app=link-api --tail=100 --prefix
