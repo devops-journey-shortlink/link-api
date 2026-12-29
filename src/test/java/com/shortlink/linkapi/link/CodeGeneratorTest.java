@@ -22,7 +22,7 @@ class CodeGeneratorTest {
 
         for (int i = 0; i < 10_000; i++) {
             String code = generator.generate();
-            assertThat(code).hasSize(7);
+            assertThat(code).hasSize(8);
             assertThat(BASE62_ONLY.matcher(code).matches())
                     .as("code %s contains a character outside Base62", code)
                     .isTrue();
