@@ -19,6 +19,8 @@
 
   <properties>
     <java.version>21</java.version>
+    <sonar.organization>devops-journey-shortlink</sonar.organization>
+    <sonar.projectKey>devops-journey-shortlink_link-api</sonar.projectKey>
     <!--
       Docker Engine 29 removed support for the old Docker API versions that docker-java (bundled
       with Testcontainers 1.20.4) negotiates by default. Left alone, every Testcontainers test
@@ -157,6 +159,30 @@
             <version>14.5.0</version>
           </dependency>
         </dependencies>
+      </plugin>
+      <plugin>
+        <groupId>org.jacoco</groupId>
+        <artifactId>jacoco-maven-plugin</artifactId>
+        <version>0.8.16</version>
+        <executions>
+          <execution>
+            <goals>
+              <goal>prepare-agent</goal>
+            </goals>
+          </execution>
+          <execution>
+            <id>generate-report</id>
+            <phase>verify</phase>
+            <goals>
+              <goal>report</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.sonarsource.scanner.maven</groupId>
+        <artifactId>sonar-maven-plugin</artifactId>
+        <version>5.9.0.7382</version>
       </plugin>
     </plugins>
   </build>
